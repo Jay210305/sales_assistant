@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sales AI Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+/* ── Reset & tokens ───────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #080b11;
+  --surface:   #0e121c;
+  --card:      #131825;
+  --border:    #1e2535;
+  --border2:   #263049;
+  --accent:    #4f8ef7;
+  --accent2:   #38d9a9;
+  --accent3:   #f4a642;
+  --danger:    #e05c6b;
+  --text:      #c4cad8;
+  --text-dim:  #5a637a;
+  --text-br:   #e8ecf4;
+  --mono:      "Space Mono", monospace;
+  --sans:      "DM Sans", sans-serif;
+  --radius:    8px;
+  --radius-lg: 14px;
+}
+
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; }
+
+/* ── Layout ───────────────────────────────────────────────────────── */
+#app {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  grid-template-rows: 52px 1fr;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ── Top bar ──────────────────────────────────────────────────────── */
+#topbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  gap: 14px;
+}
+#topbar h1 {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: .5px;
+  flex-shrink: 0;
+}
+#topbar h1 span { color: var(--text-dim); font-weight: 400; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border2); }
+#model-badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent2);
+  background: rgba(56,217,169,.1);
+  border: 1px solid rgba(56,217,169,.2);
+  border-radius: 4px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+.spacer { flex: 1; }
+#clear-btn {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: all .15s;
+}
+#clear-btn:hover { color: var(--danger); border-color: var(--danger); }
+
+/* ── Sidebar ──────────────────────────────────────────────────────── */
+#sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.section-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding: 14px 16px 8px;
+}
+
+/* ── Drop zone ────────────────────────────────────────────────────── */
+#drop-zone {
+  margin: 0 12px 4px;
+  border: 1px dashed var(--border2);
+  border-radius: var(--radius);
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all .2s;
+  position: relative;
+}
+#drop-zone:hover, #drop-zone.drag-over {
+  border-color: var(--accent);
+  background: rgba(79,142,247,.05);
+}
+#drop-zone svg { opacity: .5; }
+#drop-zone:hover svg, #drop-zone.drag-over svg { opacity: 1; }
+#drop-zone .dz-text {
+  font-size: 11px;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.5;
+}
+#drop-zone .dz-text strong { color: var(--accent); font-weight: 600; }
+#file-input { display: none; }
+#drop-zone .dz-ext {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+}
+
+/* ── File info panel ──────────────────────────────────────────────── */
+#file-info {
+  margin: 0 12px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: none;
+  flex-direction: column;
+}
+#file-info.visible { display: flex; }
+#file-info-header {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#file-info-header .fi-icon { color: var(--accent2); font-size: 16px; }
+#file-info-name { font-size: 11px; font-weight: 600; color: var(--text-br); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#file-info-meta { font-family: var(--mono); font-size: 9px; color: var(--text-dim); }
+#file-info-body {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  padding: 10px 12px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.col-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(255,255,255,.03);
+  gap: 8px;
+}
+.col-name { font-family: var(--mono); font-size: 10px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.col-type {
+  font-family: var(--mono); font-size: 9px;
+  padding: 1px 5px; border-radius: 3px;
+  background: rgba(79,142,247,.12); color: var(--accent);
+  flex-shrink: 0;
+}
+.col-type.float64, .col-type.int64 { background: rgba(56,217,169,.1); color: var(--accent2); }
+.col-type.object { background: rgba(244,166,66,.1); color: var(--accent3); }
+
+/* ── Suggestions ──────────────────────────────────────────────────── */
+#suggestions {
+  margin: 0 12px;
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 8px;
+}
+#suggestions.visible { display: flex; }
+.suggestion-btn {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  text-align: left;
+  font-size: 11px;
+  color: var(--text);
+  cursor: pointer;
+  transition: all .15s;
+  line-height: 1.3;
+}
+.suggestion-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(79,142,247,.06); }
+
+/* ── Upload progress ──────────────────────────────────────────────── */
+#upload-status {
+  margin: 0 12px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+}
+#upload-status.visible { display: flex; }
+.spinner {
+  width: 10px; height: 10px;
+  border: 1.5px solid var(--border2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Main chat area ───────────────────────────────────────────────── */
+#chat-area {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+#messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  scroll-behavior: smooth;
+}
+#messages::-webkit-scrollbar { width: 4px; }
+#messages::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+/* ── Empty state ──────────────────────────────────────────────────── */
+#empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 12px;
+  color: var(--text-dim);
+}
+#empty-state .big-icon { font-size: 48px; opacity: .3; }
+#empty-state p { font-size: 13px; text-align: center; line-height: 1.6; max-width: 300px; }
+
+/* ── Message bubbles ──────────────────────────────────────────────── */
+.msg {
+  display: flex;
+  gap: 12px;
+  animation: fadeUp .2s ease;
+}
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.msg.user { flex-direction: row-reverse; }
+
+.avatar {
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-weight: 700;
+}
+.msg.assistant .avatar { background: rgba(79,142,247,.15); color: var(--accent); border: 1px solid rgba(79,142,247,.2); }
+.msg.user .avatar { background: rgba(56,217,169,.1); color: var(--accent2); border: 1px solid rgba(56,217,169,.15); }
+
+.bubble {
+  max-width: 75%;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  line-height: 1.65;
+  font-size: 13.5px;
+}
+.msg.user .bubble {
+  background: rgba(79,142,247,.1);
+  border: 1px solid rgba(79,142,247,.18);
+  border-top-right-radius: 4px;
+  color: var(--text-br);
+}
+.msg.assistant .bubble {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-top-left-radius: 4px;
+  color: var(--text);
+}
+
+/* ── Chart inside bubble ──────────────────────────────────────────── */
+.chart-wrap {
+  margin-top: 12px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.chart-wrap img { display: block; width: 100%; max-width: 680px; }
+
+/* ── Typing indicator ─────────────────────────────────────────────── */
+.typing-dots { display: flex; gap: 4px; padding: 4px 0; align-items: center; }
+.typing-dots span {
+  width: 6px; height: 6px; background: var(--accent);
+  border-radius: 50%; opacity: .4;
+  animation: blink 1s infinite;
+}
+.typing-dots span:nth-child(2) { animation-delay: .2s; }
+.typing-dots span:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%,100% { opacity: .4; transform: scale(1); } 50% { opacity: 1; transform: scale(1.3); } }
+
+/* ── Error msg ────────────────────────────────────────────────────── */
+.error-msg {
+  background: rgba(224,92,107,.08);
+  border: 1px solid rgba(224,92,107,.25);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--danger);
+}
+
+/* ── Input bar ────────────────────────────────────────────────────── */
+#input-area {
+  border-top: 1px solid var(--border);
+  padding: 14px 24px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  background: var(--surface);
+}
+#msg-input {
+  flex: 1;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  color: var(--text-br);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  resize: none;
+  min-height: 42px;
+  max-height: 120px;
+  outline: none;
+  transition: border-color .15s;
+  line-height: 1.5;
+}
+#msg-input::placeholder { color: var(--text-dim); }
+#msg-input:focus { border-color: var(--accent); }
+#send-btn {
+  width: 42px; height: 42px;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: all .15s;
+}
+#send-btn:hover { background: #6fa0f9; transform: translateY(-1px); }
+#send-btn:disabled { background: var(--border2); cursor: not-allowed; transform: none; }
+#send-btn svg { fill: white; }
+
+/* ── Scrollbar globally ───────────────────────────────────────────── */
+* { scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Top bar -->
+  <header id="topbar">
+    <h1>SALES<span>.</span>AI</h1>
+    <div class="dot"></div>
+    <div id="model-badge">connecting to LM Studio…</div>
+    <div class="spacer"></div>
+    <button id="clear-btn" onclick="clearChat()">✕ clear chat</button>
+  </header>
+
+  <!-- Sidebar -->
+  <aside id="sidebar">
+    <div class="section-label">Data Source</div>
+
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <div class="dz-text"><strong>Click or drag</strong> to upload<br>your sales file</div>
+      <div class="dz-ext">.xlsx · .xls · .csv</div>
+    </div>
+    <input type="file" id="file-input" accept=".xlsx,.xls,.csv" onchange="onFileSelect(event)" />
+
+    <div id="upload-status"><div class="spinner"></div><span id="upload-status-text">Parsing…</span></div>
+
+    <div id="file-info">
+      <div id="file-info-header">
+        <div class="fi-icon">📊</div>
+        <div>
+          <div id="file-info-name"></div>
+          <div id="file-info-meta"></div>
+        </div>
+      </div>
+      <div id="file-info-body" id="col-list"></div>
+    </div>
+
+    <div class="section-label" id="suggestions-label" style="display:none">Suggested Queries</div>
+    <div id="suggestions"></div>
+  </aside>
+
+  <!-- Chat area -->
+  <main id="chat-area">
+    <div id="messages">
+      <div id="empty-state">
+        <div class="big-icon">📈</div>
+        <p>Upload a sales file on the left, then ask anything about your data.</p>
+      </div>
+    </div>
+    <div id="input-area">
+      <textarea id="msg-input" placeholder="Ask about your sales data…" rows="1" onkeydown="onKey(event)" oninput="autoResize(this)"></textarea>
+      <button id="send-btn" onclick="sendMessage()" title="Send">
+        <svg width="16" height="16" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      </button>
+    </div>
+  </main>
+</div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────
+let chatHistory = [];   // [{role, content}]
+let fileLoaded = false;
+let thinking = false;
+
+// ── Boot ─────────────────────────────────────────────────────────────
+(async () => {
+  await fetchModels();
+  await fetchDataInfo();
+})();
+
+async function fetchModels() {
+  try {
+    const r = await fetch('/models');
+    const d = await r.json();
+    const badge = document.getElementById('model-badge');
+    if (d.models && d.models.length > 0) {
+      badge.textContent = '● ' + d.models[0];
+    } else {
+      badge.textContent = '⚠ No model loaded in LM Studio';
+      badge.style.color = 'var(--accent3)';
+      badge.style.background = 'rgba(244,166,66,.1)';
+    }
+  } catch {
+    document.getElementById('model-badge').textContent = '⚠ LM Studio offline';
+  }
+}
+
+async function fetchDataInfo() {
+  try {
+    const r = await fetch('/data-info');
+    const d = await r.json();
+    if (d.loaded) renderFileInfo(d);
+  } catch {}
+}
+
+// ── Drag & drop ──────────────────────────────────────────────────────
+function onDragOver(e) { e.preventDefault(); document.getElementById('drop-zone').classList.add('drag-over'); }
+function onDragLeave(e) { document.getElementById('drop-zone').classList.remove('drag-over'); }
+function onDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) uploadFile(file);
+}
+function onFileSelect(e) {
+  const file = e.target.files[0];
+  if (file) uploadFile(file);
+}
+
+// ── Upload ────────────────────────────────────────────────────────────
+async function uploadFile(file) {
+  const status = document.getElementById('upload-status');
+  const statusText = document.getElementById('upload-status-text');
+  status.classList.add('visible');
+  statusText.textContent = `Parsing ${file.name}…`;
+
+  const fd = new FormData();
+  fd.append('file', file);
+
+  try {
+    const r = await fetch('/upload', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Upload failed');
+    renderFileInfo(d);
+    fileLoaded = true;
+
+    // Welcome message from assistant
+    appendMessage('assistant', `✅ **${d.filename}** loaded — ${d.rows.toLocaleString()} rows, ${d.columns.length} columns.\n\nColumns: \`${d.columns.join('`, `')}\`\n\nAsk me anything about this data!`);
+  } catch (err) {
+    appendMessage('assistant', null, `Upload error: ${err.message}`);
+  } finally {
+    status.classList.remove('visible');
+    document.getElementById('file-input').value = '';
+  }
+}
+
+// ── Render file info sidebar ─────────────────────────────────────────
+function renderFileInfo(d) {
+  document.getElementById('file-info-name').textContent = d.filename;
+  document.getElementById('file-info-meta').textContent = `${(d.rows || 0).toLocaleString()} rows · ${(d.columns || []).length} cols`;
+
+  const body = document.getElementById('file-info-body');
+  body.innerHTML = '';
+  const dtypes = d.dtypes || {};
+  (d.columns || []).forEach(col => {
+    const dtype = dtypes[col] || 'object';
+    const row = document.createElement('div');
+    row.className = 'col-row';
+    row.innerHTML = `<span class="col-name" title="${col}">${col}</span><span class="col-type ${dtype}">${dtype}</span>`;
+    body.appendChild(row);
+  });
+
+  document.getElementById('file-info').classList.add('visible');
+  fileLoaded = true;
+  renderSuggestions(d.columns || []);
+}
+
+// ── Suggestions ───────────────────────────────────────────────────────
+function renderSuggestions(cols) {
+  const box = document.getElementById('suggestions');
+  const label = document.getElementById('suggestions-label');
+  label.style.display = 'block';
+  box.classList.add('visible');
+  box.innerHTML = '';
+
+  const prompts = buildSuggestions(cols);
+  prompts.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'suggestion-btn';
+    btn.textContent = p;
+    btn.onclick = () => {
+      document.getElementById('msg-input').value = p;
+      sendMessage();
+    };
+    box.appendChild(btn);
+  });
+}
+
+function buildSuggestions(cols) {
+  const lc = cols.map(c => c.toLowerCase());
+  const has = kw => lc.some(c => c.includes(kw));
+  const suggestions = ['Give me a summary of this dataset'];
+  if (has('sale') || has('revenue') || has('amount')) suggestions.push('What are the total sales?');
+  if (has('product') || has('item') || has('category')) suggestions.push('Show me a bar chart of top 10 products by sales');
+  if (has('date') || has('month') || has('period')) suggestions.push('Generate a line chart of sales over time');
+  if (has('region') || has('city') || has('country') || has('zone')) suggestions.push('Create a pie chart of sales by region');
+  if (has('client') || has('customer')) suggestions.push('Who are the top 5 customers?');
+  suggestions.push('Search for Excel files in the project folder');
+  return suggestions.slice(0, 5);
+}
+
+// ── Chat ──────────────────────────────────────────────────────────────
+async function sendMessage() {
+  const input = document.getElementById('msg-input');
+  const text = input.value.trim();
+  if (!text || thinking) return;
+
+  hideEmpty();
+  input.value = '';
+  autoResize(input);
+
+  appendMessage('user', text);
+  chatHistory.push({ role: 'user', content: text });
+
+  const thinkingEl = appendThinking();
+  thinking = true;
+  document.getElementById('send-btn').disabled = true;
+
+  try {
+    const r = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text, history: chatHistory.slice(0, -1) }),
+    });
+    const d = await r.json();
+    thinkingEl.remove();
+
+    if (d.error) {
+      appendMessage('assistant', null, d.error);
+    } else {
+      appendMessage('assistant', d.reply, null, d.charts || []);
+      chatHistory.push({ role: 'assistant', content: d.reply });
+    }
+  } catch (err) {
+    thinkingEl.remove();
+    appendMessage('assistant', null, `Network error: ${err.message}`);
+  } finally {
+    thinking = false;
+    document.getElementById('send-btn').disabled = false;
+    input.focus();
+  }
+}
+
+// ── DOM helpers ───────────────────────────────────────────────────────
+function hideEmpty() {
+  const es = document.getElementById('empty-state');
+  if (es) es.remove();
+}
+
+function appendMessage(role, text, errorText, charts) {
+  const msgs = document.getElementById('messages');
+  const wrap = document.createElement('div');
+  wrap.className = `msg ${role}`;
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = role === 'user' ? 'U' : 'AI';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+
+  if (errorText) {
+    const err = document.createElement('div');
+    err.className = 'error-msg';
+    err.textContent = errorText;
+    bubble.appendChild(err);
+  } else if (text) {
+    bubble.innerHTML = markdownToHtml(text);
+  }
+
+  // Inline charts
+  if (charts && charts.length > 0) {
+    charts.forEach(fname => {
+      const cw = document.createElement('div');
+      cw.className = 'chart-wrap';
+      const img = document.createElement('img');
+      img.src = `/charts/${fname}?t=${Date.now()}`;
+      img.alt = 'Generated chart';
+      img.loading = 'lazy';
+      cw.appendChild(img);
+      bubble.appendChild(cw);
+    });
+  }
+
+  if (role === 'user') {
+    wrap.appendChild(bubble);
+    wrap.appendChild(avatar);
+  } else {
+    wrap.appendChild(avatar);
+    wrap.appendChild(bubble);
+  }
+
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+  return wrap;
+}
+
+function appendThinking() {
+  const msgs = document.getElementById('messages');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg assistant';
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = 'AI';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+
+  wrap.appendChild(avatar);
+  wrap.appendChild(bubble);
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+  return wrap;
+}
+
+// ── Minimal Markdown renderer ─────────────────────────────────────────
+function markdownToHtml(md) {
+  return md
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/`([^`]+)`/g, '<code style="font-family:var(--mono);font-size:11px;background:rgba(255,255,255,.06);padding:1px 5px;border-radius:3px;">$1</code>')
+    .replace(/^#{1,3}\s(.+)$/gm, '<strong style="display:block;margin-top:10px;color:var(--text-br)">$1</strong>')
+    .replace(/^[-•]\s(.+)$/gm, '<div style="padding-left:14px;margin:2px 0">• $1</div>')
+    .replace(/\n\n/g, '<br><br>')
+    .replace(/\n/g, '<br>');
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────
+function clearChat() {
+  chatHistory = [];
+  const msgs = document.getElementById('messages');
+  msgs.innerHTML = '<div id="empty-state" style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:12px;color:var(--text-dim)"><div class="big-icon">📈</div><p>Upload a sales file on the left, then ask anything about your data.</p></div>';
+}
+
+function onKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+</script>
+</body>
+</html>
