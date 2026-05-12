@@ -74,6 +74,8 @@ ALLOWED_EXTENSIONS = {".xlsx", ".xls", ".csv"}
 
 @app.post("/upload")
 async def upload_file(file: UploadFile = File(...)):
+    if not file.filename:
+        raise HTTPException(400, "File must have a valid filename")
     ext = Path(file.filename).suffix.lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(400, f"Unsupported file type '{ext}'. Use .xlsx, .xls, or .csv")
@@ -144,22 +146,13 @@ async def chat(req: ChatRequest):
     else:
         data_context = "No file is loaded yet. Remind the user to upload an Excel or CSV file."
 
-    system = f"""You are a professional sales data analyst AI assistant. 
-You have access to three tools:
-  • analyze_data — compute statistics, aggregations, filters, rankings, correlations
-  • generate_chart — create bar, line, pie, scatter, histogram, or area charts  
-  • search_files — find files in the project directory
+    try:
+        with open("system_prompt.txt", "r", encoding="utf-8") as f:
+            base_system = f.read()
+    except Exception:
+        base_system = "You are a professional sales data analyst AI assistant."
 
-Current data context:
-{data_context}
-
-Guidelines:
-- Always use analyze_data first if you are unsure about column names or data shape.
-- Use generate_chart to produce visuals when the user asks for a graph or chart.
-- After every tool result, explain the findings clearly in plain language.
-- Format numbers with thousand separators when presenting totals.
-- If a tool returns an error, explain what went wrong and suggest a fix.
-- Do NOT invent data or numbers. Always derive answers from the tool results."""
+    system = base_system + "\n\nCurrent data context:\n" + data_context
 
     result = await chat_with_tools(
         system=system,

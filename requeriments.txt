@@ -7,3 +7,5 @@ xlrd==2.0.1
 matplotlib==3.9.3
 python-multipart==0.0.20
 pydantic==2.10.3
+seaborn==0.12.2
+reportlab==4.0.0

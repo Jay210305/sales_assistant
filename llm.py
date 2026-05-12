@@ -21,6 +21,7 @@ MODEL_ID = "mistralai/mistral-nemo-instruct-2407"
 MAX_TOOL_ITERATIONS = 6   # safety cap on the agentic loop
 REQUEST_TIMEOUT = 180     # seconds — adjust if your GPU is slow
 
+SYSTEM_PROMPT = open("system_prompt.txt").read()  # initial system prompt for the agent
 
 # ── Main entry point ────────────────────────────────────────────────────────────
 
